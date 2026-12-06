@@ -115,7 +115,7 @@
         .stat-card {
             background: var(--card); padding: 9px 4px; border-radius: 13px;
             text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.06);
-            border-bottom: 3px solid transparent;
+            border-bottom: 3px solid transparent; cursor: pointer;
         }
         .stat-card h3 { margin: 0; font-size: 1.15rem; font-weight: 800; }
         .stat-card span { font-size: 0.68rem; color: var(--muted); font-weight: 700; display: block; margin-top: 2px; }
@@ -350,13 +350,13 @@
     </header>
 
     <div class="stats-grid">
-        <div class="stat-card" style="border-color: var(--primary)"><h3 id="stat-total">0</h3><span>الإجمالي</span></div>
-        <div class="stat-card" style="border-color: var(--investigating)"><h3 id="stat-inv">0</h3><span>قيد التحقيق</span></div>
-        <div class="stat-card" style="border-color: var(--istifaa)"><h3 id="stat-istifaa">0</h3><span>استيفاء</span></div>
-        <div class="stat-card" style="border-color: var(--ekhtesas)"><h3 id="stat-ekhtesas">0</h3><span>اختصاص</span></div>
-        <div class="stat-card" style="border-color: var(--tech-office)"><h3 id="stat-tech">0</h3><span>مكتب فني</span></div>
-        <div class="stat-card" style="border-color: var(--saved)"><h3 id="stat-saved">0</h3><span>حفظ</span></div>
-        <div class="stat-card" style="border-color: var(--lawsuit)"><h3 id="stat-lawsuit">0</h3><span>دعوى</span></div>
+        <div class="stat-card" style="border-color: var(--primary)" onclick="statFilter('الكل')"><h3 id="stat-total">0</h3><span>الإجمالي</span></div>
+        <div class="stat-card" style="border-color: var(--investigating)" onclick="statFilter('قيد التحقيق')"><h3 id="stat-inv">0</h3><span>قيد التحقيق</span></div>
+        <div class="stat-card" style="border-color: var(--istifaa)" onclick="statFilter('استيفاء')"><h3 id="stat-istifaa">0</h3><span>استيفاء</span></div>
+        <div class="stat-card" style="border-color: var(--ekhtesas)" onclick="statFilter('اختصاص')"><h3 id="stat-ekhtesas">0</h3><span>اختصاص</span></div>
+        <div class="stat-card" style="border-color: var(--tech-office)" onclick="statFilter('مكتب فني')"><h3 id="stat-tech">0</h3><span>مكتب فني</span></div>
+        <div class="stat-card" style="border-color: var(--saved)" onclick="statFilter('حفظ')"><h3 id="stat-saved">0</h3><span>حفظ</span></div>
+        <div class="stat-card" style="border-color: var(--lawsuit)" onclick="statFilter('دعوى تأديبية')"><h3 id="stat-lawsuit">0</h3><span>دعوى</span></div>
         <div class="stat-card" style="border-color: var(--rate)"><h3 id="stat-rate" style="color: var(--rate)">0%</h3><span>نسبة الإنجاز</span></div>
     </div>
 
@@ -940,6 +940,16 @@
         document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         renderCases();
+    }
+
+    function statFilter(filter) {
+        let target = null;
+        document.querySelectorAll('.filter-btn').forEach(b => {
+            if ((b.getAttribute('onclick') || '').includes("'" + filter + "'")) target = b;
+        });
+        if (target) setFilter(filter, target);
+        const list = document.getElementById('casesList');
+        if (list) list.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     function openModal(idx = null) {
