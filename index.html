@@ -878,7 +878,7 @@
         });
 
         const done = ekhtesas + tech + saved + lawsuit;
-        const rate = cases.length > 0 ? Math.round((done / cases.length) * 100) : 0;
+        const rate = cases.length > 0 ? ((done / cases.length) * 100).toFixed(1) : 0;
 
         document.getElementById('stat-total').innerText = cases.length;
         document.getElementById('stat-inv').innerText = inv;
@@ -1136,7 +1136,7 @@
             const total = cList.length;
             const done = cList.filter(c => ['اختصاص','مكتب فني','حفظ','دعوى تأديبية'].includes(c.status)).length;
             const pending = total - done;
-            const rate = total > 0 ? Math.round((done / total) * 100) : 0;
+            const rate = total > 0 ? ((done / total) * 100).toFixed(1) : 0;
             grandTotal += total;
             grandDone += done;
 
@@ -1150,7 +1150,7 @@
             </tr>`;
         });
 
-        const grandRate = grandTotal > 0 ? Math.round((grandDone / grandTotal) * 100) : 0;
+        const grandRate = grandTotal > 0 ? ((grandDone / grandTotal) * 100).toFixed(1) : 0;
         html += `<tr style="background:#fef3c7; font-weight:800;">
             <td colspan="2">الإجمالي (${selectedNiyaba === 'الكل' ? 'كل النيابات' : selectedNiyaba})</td>
             <td>${grandTotal}</td>
