@@ -313,6 +313,8 @@
 
         <button class="auth-btn" id="authSubmitBtn" onclick="handleAuth()">دخول إلى الأجندة</button>
 
+        <button onclick="openManagerLogin()" style="width:100%; background:none; border:1.5px solid #cbd5e1; color:#334155; padding:10px; border-radius:10px; font-weight:700; margin-top:10px; cursor:pointer;">🏛️ دخول مدير النيابة (متابعة الأعضاء)</button>
+
         <div style="margin-top: 22px; font-size: 0.78rem; color: #64748b;">
             تصميم وبرمجة: <a href="tel:01014189003" style="color: #b45309; font-weight: 700;">أحمد الطويل</a> — نيابة ملوي الإدارية
         </div>
@@ -334,6 +336,10 @@
             <div class="top-actions">
                 <button class="btn-top btn-print" onclick="printOfficialReport()">📄 استخراج البيانات PDF</button>
                 <button class="btn-top" onclick="exportCSV()">📥 Excel</button>
+                <button class="btn-top" onclick="openMonthlyReport()">📊 التقرير الشهري</button>
+                <button class="btn-top" onclick="downloadMyBackup()">💾 نسخة احتياطية</button>
+                <button class="btn-top" onclick="document.getElementById('restoreFileInput2').click()">📤 استرجاع</button>
+                <input type="file" id="restoreFileInput2" accept=".json" style="display:none;" onchange="restoreFromJson(event)">
                 <button class="btn-top btn-logout" onclick="logoutUser()">خروج</button>
             </div>
         </div>
@@ -374,6 +380,7 @@
         <div class="filters">
             <button class="filter-btn active" onclick="setFilter('الكل', this)">الكل</button>
             <button class="filter-btn special-session" onclick="setFilter('جلسات قريبة', this)">🔔 جلسات اليوم/الغد</button>
+            <button class="filter-btn" onclick="setFilter('مهام اليوم', this)">📌 مهام اليوم <span id="tasksCount"></span></button>
             <button class="filter-btn special-alert" onclick="setFilter('متأخرة', this)">⚠️ متأخرة (+3 أشهر)</button>
             <button class="filter-btn" onclick="setFilter('قيد التحقيق', this)">⏳ قيد التحقيق</button>
             <button class="filter-btn" onclick="setFilter('استيفاء', this)">📋 استيفاء</button>
@@ -443,6 +450,17 @@
             </div>
         </div>
 
+        <div class="form-row-2">
+            <div class="form-group">
+                <label>📌 الخطوة الجاية في القضية</label>
+                <input type="text" id="nextStep" placeholder="مثال: انتظار رد الجهة / تحديد جلسة">
+            </div>
+            <div class="form-group">
+                <label>📅 تاريخ الخطوة الجاية</label>
+                <input type="date" id="nextStepDate">
+            </div>
+        </div>
+
         <div class="form-group">
             <label>الموقف / التصرف النهائي</label>
             <select id="status">
@@ -457,6 +475,10 @@
         <div class="form-group">
             <label>ملاحظات إضافية (أرقام صادر / قرارات)</label>
             <textarea id="notes" rows="2" placeholder="أي تفاصيل إضافية..."></textarea>
+        </div>
+        <div class="form-group">
+            <label>📄 رابط مذكرة القضية (جوجل درايف)</label>
+            <input type="text" id="memoLink" placeholder="الصق رابط ملف المذكرة هنا..." style="direction:ltr; text-align:left;">
         </div>
         <button class="btn-save" onclick="saveCase()">حفظ القضية على السحابة ☁️</button>
         <button onclick="closeModal()" style="width:100%; background:none; border:none; padding:10px; color:#64748b; margin-top:4px; cursor:pointer;">إلغاء</button>
@@ -543,6 +565,28 @@
             <button onclick="updateAdminCredentials()" style="margin-top:8px; width:100%; background:#0f172a; color:#fbbf24; border:none; padding:9px; border-radius:8px; font-weight:700; cursor:pointer; font-size:0.8rem;">💾 حفظ وتحديث بيانات دخول الإدارة في السحابة</button>
         </div>
 
+        <!-- 4ب. إدارة النيابات المسجلة -->
+        <div class="admin-section">
+            <h4>🏛️ النيابات المسجلة بالموقع (تظهر للأعضاء عند التسجيل)</h4>
+            <div style="display:flex; gap:6px;">
+                <input type="text" id="newNiyabaInput" placeholder="أضف نيابة جديدة (مثال: نيابة ملوي الإدارية)..." style="flex:1; padding:8px; border-radius:8px; border:1px solid #cbd5e1;">
+                <button onclick="addNiyaba()" style="background:#0284c7; color:white; border:none; padding:8px 14px; border-radius:8px; font-weight:700; cursor:pointer;">+ إضافة</button>
+            </div>
+            <div class="chip-list" id="niyabaChipList"></div>
+        </div>
+
+        <!-- 4ج. حسابات مديري النيابات -->
+        <div class="admin-section">
+            <h4>👔 حسابات مديري النيابات (دخول للمتابعة والعرض فقط)</h4>
+            <div class="form-row-2" style="margin-bottom:8px;">
+                <input type="text" id="mgrNewUser" placeholder="اسم مستخدم المدير">
+                <input type="text" id="mgrNewPass" placeholder="كلمة سر المدير">
+            </div>
+            <input type="text" id="mgrNewNiyaba" list="NiyabaNamesList" placeholder="🏛️ نيابة المدير (مثال: نيابة ملوي الإدارية)" style="width:100%; padding:8px; border-radius:8px; border:1px solid #cbd5e1; margin-bottom:8px; box-sizing:border-box;">
+            <button onclick="addManager()" style="width:100%; background:#0f172a; color:#fbbf24; border:none; padding:9px; border-radius:8px; font-weight:700; cursor:pointer; font-size:0.8rem;">➕ إنشاء حساب المدير وحفظه في السحابة</button>
+            <div id="managersList" style="margin-top:10px;"></div>
+        </div>
+
         <!-- 5. النسخ الاحتياطي الشامل لحماية قاعدة البيانات -->
         <div class="admin-section">
             <h4>💾 حماية قاعدة البيانات (Master Backup & Restore)</h4>
@@ -552,6 +596,43 @@
                 <input type="file" id="restoreFileInput" accept=".json" style="display:none;" onchange="restoreFromJson(event)">
             </div>
         </div>
+    </div>
+</div>
+
+<!-- 5ب. بوابة دخول مدير النيابة -->
+<div class="modal" id="managerLoginModal">
+    <div class="modal-content" style="max-width: 420px;">
+        <h3 style="margin-top:0; color:var(--primary);">🏛️ دخول مدير النيابة</h3>
+        <div id="managerLoginError" class="auth-error"></div>
+        <input type="text" id="mgrUserField" class="auth-input" placeholder="👤 اسم مستخدم المدير">
+        <input type="password" id="mgrPassField" class="auth-input" placeholder="🔑 كلمة المرور">
+        <button class="btn-save" onclick="verifyManagerLogin()">دخول لمتابعة الأعضاء</button>
+        <button onclick="document.getElementById('managerLoginModal').classList.remove('open')" style="width:100%; background:none; border:none; padding:8px; color:#64748b; margin-top:4px; cursor:pointer;">إلغاء</button>
+    </div>
+</div>
+
+<!-- 5ج. شاشة متابعة مدير النيابة (عرض فقط) -->
+<div class="modal" id="managerModal">
+    <div class="modal-content" style="max-width: 680px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <h3 style="margin:0; color:var(--primary);" id="managerTitle">🏛️ متابعة الأعضاء</h3>
+            <button onclick="document.getElementById('managerModal').classList.remove('open')" style="border:none; background:#fee2e2; color:#b91c1c; padding:6px 12px; border-radius:8px; font-weight:700; cursor:pointer;">إغلاق ✖</button>
+        </div>
+        <div id="managerStatsContainer" style="overflow-x:auto;"></div>
+        <p style="font-size:0.75rem; color:#64748b; margin-top:10px;">شاشة متابعة للعرض فقط — لا يمكن التعديل أو الحذف منها.</p>
+    </div>
+</div>
+
+<!-- 5د. التقرير الإحصائي الشهري -->
+<div class="modal" id="monthlyModal">
+    <div class="modal-content" style="max-width: 420px;">
+        <h3 style="margin-top:0; color:var(--primary);">📊 التقرير الإحصائي الشهري</h3>
+        <div class="form-group">
+            <label>اختر الشهر</label>
+            <input type="month" id="reportMonth">
+        </div>
+        <button class="btn-save" onclick="printMonthlyReport()">📄 استخراج التقرير وطباعته</button>
+        <button onclick="document.getElementById('monthlyModal').classList.remove('open')" style="width:100%; background:none; border:none; padding:8px; color:#64748b; margin-top:4px; cursor:pointer;">إلغاء</button>
     </div>
 </div>
 
@@ -602,6 +683,9 @@
         "إدارة التضامن الاجتماعي",
         "الإدارة الزراعية بملوي"
     ];
+    let niyabaList = [];
+    let managerAccounts = [];
+    let currentManager = null;
 
     // =========================================================================
     // نظام الـ 5 ضغطات المتتالية السري (يعمل على الهاتف والكمبيوتر)
@@ -777,6 +861,8 @@
                 registrationLocked = !!sData.registrationLocked;
                 if (sData.adminUser) adminAuthConfig.user = sData.adminUser;
                 if (sData.adminPass) adminAuthConfig.pass = sData.adminPass;
+                if (Array.isArray(sData.niyabas)) niyabaList = sData.niyabas;
+                if (Array.isArray(sData.managers)) managerAccounts = sData.managers;
             }
         } catch(e) {}
         applyGlobalSettingsUI();
@@ -809,6 +895,31 @@
             chipList.innerHTML = '';
             quickEntities.forEach((ent, index) => {
                 chipList.innerHTML += `<div class="chip">${ent} <span onclick="removeQuickEntity(${index})">×</span></div>`;
+            });
+        }
+
+        const niyabaDL = document.getElementById('NiyabaNamesList');
+        if (niyabaDL && niyabaList.length > 0) {
+            niyabaDL.innerHTML = '';
+            niyabaList.forEach(n => { niyabaDL.innerHTML += `<option value="${n}">`; });
+        }
+
+        const niyabaChips = document.getElementById('niyabaChipList');
+        if (niyabaChips) {
+            niyabaChips.innerHTML = '';
+            niyabaList.forEach((n, index) => {
+                niyabaChips.innerHTML += `<div class="chip">${n} <span onclick="removeNiyaba(${index})">×</span></div>`;
+            });
+        }
+
+        const mgrList = document.getElementById('managersList');
+        if (mgrList) {
+            mgrList.innerHTML = '';
+            managerAccounts.forEach((m, index) => {
+                mgrList.innerHTML += `<div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:7px 10px; margin-bottom:6px; font-size:0.8rem;">
+                    <span>👔 <strong>${m.user}</strong> — ${m.niyaba}</span>
+                    <button onclick="removeManager(${index})" style="background:#fee2e2; color:#b91c1c; border:none; padding:4px 10px; border-radius:7px; font-weight:700; cursor:pointer;">حذف</button>
+                </div>`;
             });
         }
     }
@@ -890,6 +1001,12 @@
         document.getElementById('stat-rate').innerText = rate + '%';
         document.getElementById('overdueCounter').innerText = overdueCount > 0 ? `⚠️ لديك (${overdueCount}) قضية متأخرة > 3 أشهر` : '';
 
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const doneStatusesList = ['اختصاص','مكتب فني','حفظ','دعوى تأديبية'];
+        const dueTasks = cases.filter(c => c.nextStepDate && c.nextStepDate !== 'لا يوجد' && c.nextStepDate <= todayStr && !doneStatusesList.includes(c.status)).length;
+        const tcEl = document.getElementById('tasksCount');
+        if (tcEl) tcEl.innerText = dueTasks > 0 ? `(${dueTasks})` : '';
+
         if (cases.length === 0) {
             list.innerHTML = `<div style="text-align:center; padding: 35px 15px; color:#64748b; font-weight:600;">لا توجد قضايا مسجلة حالياً.. اضغط على زر (+ إضافة قضية) بالأسفل لإضافة أول قضية.</div>`;
             return;
@@ -900,7 +1017,8 @@
 
             if (currentFilter === 'متأخرة' && !overdue) return;
             else if (currentFilter === 'جلسات قريبة' && (!c.sessionDate || c.sessionDate === 'لا يوجد')) return;
-            else if (currentFilter !== 'الكل' && currentFilter !== 'متأخرة' && currentFilter !== 'جلسات قريبة' && c.status !== currentFilter) return;
+            else if (currentFilter === 'مهام اليوم' && !(c.nextStepDate && c.nextStepDate !== 'لا يوجد' && c.nextStepDate <= todayStr && !doneStatusesList.includes(c.status))) return;
+            else if (currentFilter !== 'الكل' && currentFilter !== 'متأخرة' && currentFilter !== 'جلسات قريبة' && currentFilter !== 'مهام اليوم' && c.status !== currentFilter) return;
 
             if (selectedYear !== 'الكل' && !(c.caseNum.includes(selectedYear) || (c.refDate && c.refDate.includes(selectedYear)))) return;
 
@@ -924,10 +1042,12 @@
                         <div><strong>📅 تاريخ الإحالة:</strong> ${c.refDate || 'لا يوجد'}</div>
                         <div><span class="source-tag">${sType}</span> <strong>${sLabel}</strong> ${c.complainant || 'لا يوجد'}</div>
                         <div><strong>🔄 آخر إجراء:</strong> ${c.lastAction || 'لا يوجد'}</div>
+                        ${c.nextStep && c.nextStep !== 'لا يوجد' ? `<div><strong>📌 الخطوة الجاية:</strong> ${c.nextStep}${c.nextStepDate && c.nextStepDate !== 'لا يوجد' ? ` — 📅 ${c.nextStepDate}` : ''}</div>` : ''}
                         ${c.notes && c.notes !== 'لا يوجد' ? `<div><strong>📌 ملاحظات:</strong> ${c.notes}</div>` : ''}
                     </div>
                     <div class="card-actions">
                         <button class="btn-small" onclick="editCase(${idx})">✏️ تعديل / تحديث</button>
+                        ${c.memoLink ? `<a class="btn-small" href="${c.memoLink.startsWith('http') ? c.memoLink : 'https://' + c.memoLink}" target="_blank" rel="noopener" style="text-decoration:none;">📄 فتح المذكرة</a>` : ''}
                         <button class="btn-small btn-delete" onclick="deleteCase(${idx})">حذف</button>
                     </div>
                 </div>
@@ -967,6 +1087,9 @@
             document.getElementById('sessionDate').value = (!c.sessionDate || c.sessionDate === 'لا يوجد') ? '' : c.sessionDate;
             document.getElementById('status').value = c.status;
             document.getElementById('notes').value = c.notes === 'لا يوجد' ? '' : c.notes;
+            document.getElementById('nextStep').value = (!c.nextStep || c.nextStep === 'لا يوجد') ? '' : c.nextStep;
+            document.getElementById('nextStepDate').value = (!c.nextStepDate || c.nextStepDate === 'لا يوجد') ? '' : c.nextStepDate;
+            document.getElementById('memoLink').value = c.memoLink || '';
         } else {
             document.getElementById('modalTitle').innerText = 'إضافة قضية جديدة';
             document.getElementById('editIndex').value = '';
@@ -992,7 +1115,10 @@
             lastAction: document.getElementById('lastAction').value.trim() || 'لا يوجد',
             sessionDate: document.getElementById('sessionDate').value || 'لا يوجد',
             status: document.getElementById('status').value,
-            notes: document.getElementById('notes').value.trim() || 'لا يوجد'
+            notes: document.getElementById('notes').value.trim() || 'لا يوجد',
+            nextStep: document.getElementById('nextStep').value.trim() || 'لا يوجد',
+            nextStepDate: document.getElementById('nextStepDate').value || 'لا يوجد',
+            memoLink: document.getElementById('memoLink').value.trim()
         };
 
         const editIdx = document.getElementById('editIndex').value;
@@ -1257,6 +1383,239 @@
             </table>
         `;
         window.print();
+    }
+
+    // =========================================================================
+    // النسخة الاحتياطية الشخصية للعضو (قضاياه فقط)
+    // =========================================================================
+    function downloadMyBackup() {
+        const backupData = {
+            exportedAt: new Date().toISOString(),
+            memberName: document.getElementById('memberInput').value,
+            niyabaName: document.getElementById('memberNiyabaInput').value,
+            currentMemberCases: cases
+        };
+        const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: "application/json" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `نسخة_احتياطية_قضاياي_${new Date().toISOString().slice(0,10)}.json`;
+        link.click();
+    }
+
+    // =========================================================================
+    // التقرير الإحصائي الشهري (بناءً على تاريخ ورود القضايا)
+    // =========================================================================
+    function openMonthlyReport() {
+        document.getElementById('reportMonth').value = new Date().toISOString().slice(0, 7);
+        document.getElementById('monthlyModal').classList.add('open');
+    }
+
+    function printMonthlyReport() {
+        const monthVal = document.getElementById('reportMonth').value;
+        if (!monthVal) return alert('اختر الشهر أولاً');
+        document.getElementById('monthlyModal').classList.remove('open');
+
+        const memberName = document.getElementById('memberInput').value || 'غير محدد';
+        const niyabaName = document.getElementById('memberNiyabaInput').value || 'النيابة الإدارية';
+        const doneStatuses = ['اختصاص','مكتب فني','حفظ','دعوى تأديبية'];
+
+        const inMonth = cases.filter(c => c.refDate && c.refDate.startsWith(monthVal));
+        const sessionsInMonth = cases.filter(c => c.sessionDate && c.sessionDate.startsWith(monthVal));
+        const inMonthDone = inMonth.filter(c => doneStatuses.includes(c.status)).length;
+        const byStatus = {};
+        inMonth.forEach(c => { byStatus[c.status] = (byStatus[c.status] || 0) + 1; });
+        const totalDone = cases.filter(c => doneStatuses.includes(c.status)).length;
+        const totalRate = cases.length > 0 ? ((totalDone / cases.length) * 100).toFixed(1) : 0;
+
+        let rowsHtml = '';
+        inMonth.forEach((c, i) => {
+            rowsHtml += `<tr>
+                <td>${i + 1}</td>
+                <td style="font-weight:bold;">${c.caseNum}</td>
+                <td>${c.refDate}</td>
+                <td>${c.sourceType || 'شكوى'} - ${c.complainant}</td>
+                <td>${c.subject}</td>
+                <td style="font-weight:bold;">${c.status}</td>
+            </tr>`;
+        });
+        if (!rowsHtml) rowsHtml = '<tr><td colspan="6">لا توجد قضايا واردة في هذا الشهر</td></tr>';
+        const statusLine = Object.keys(byStatus).map(s => `${s}: (${byStatus[s]})`).join(' | ');
+
+        const printArea = document.getElementById('printReportArea');
+        printArea.innerHTML = `
+            <div class="print-header">
+                <h2 style="margin:0;">هيئة النيابة الإدارية — ${niyabaName}</h2>
+                <h3 style="margin:6px 0;">التقرير الإحصائي الشهري — ${monthVal}</h3>
+                <p style="margin:4px 0; font-weight:bold;">العضو: ${memberName}</p>
+                <p style="margin:6px 0 0; font-size:13px;">
+                    الوارد خلال الشهر: (${inMonth.length}) | المنجز من وارد الشهر: (${inMonthDone}) | جلسات الشهر: (${sessionsInMonth.length})<br>
+                    توزيع وارد الشهر: ${statusLine || '—'}<br>
+                    الإجمالي العام للقضايا: (${cases.length}) | المنجز الكلي: (${totalDone}) | نسبة الإنجاز العامة: (${totalRate}%)
+                </p>
+            </div>
+            <table class="print-table">
+                <thead>
+                    <tr>
+                        <th>م</th>
+                        <th>رقم القضية</th>
+                        <th>تاريخ الورود</th>
+                        <th>الشاكي / الجهة</th>
+                        <th>موضوع القضية</th>
+                        <th>التصرف</th>
+                    </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+            </table>
+        `;
+        window.print();
+    }
+
+    // =========================================================================
+    // إدارة النيابات وحسابات مديري النيابات (من لوحة المشرف)
+    // =========================================================================
+    async function saveNiyabasToCloud() {
+        if (cloudEnabled) {
+            await db.collection('settings').doc('global').set({ niyabas: niyabaList }, { merge: true });
+        }
+    }
+
+    async function addNiyaba() {
+        const val = document.getElementById('newNiyabaInput').value.trim();
+        if (!val) return;
+        if (!niyabaList.includes(val)) {
+            niyabaList.push(val);
+            document.getElementById('newNiyabaInput').value = '';
+            applyGlobalSettingsUI();
+            await saveNiyabasToCloud();
+        }
+    }
+
+    async function removeNiyaba(idx) {
+        niyabaList.splice(idx, 1);
+        applyGlobalSettingsUI();
+        await saveNiyabasToCloud();
+    }
+
+    async function saveManagersToCloud() {
+        if (cloudEnabled) {
+            await db.collection('settings').doc('global').set({ managers: managerAccounts }, { merge: true });
+        }
+    }
+
+    async function addManager() {
+        const u = document.getElementById('mgrNewUser').value.trim();
+        const p = document.getElementById('mgrNewPass').value.trim();
+        const n = document.getElementById('mgrNewNiyaba').value.trim();
+        if (!u || p.length < 4 || !n) {
+            return alert('⚠️ اكتب اسم مستخدم وكلمة سر (4 أحرف على الأقل) واسم نيابة المدير.');
+        }
+        if (managerAccounts.some(m => m.user.toLowerCase() === u.toLowerCase())) {
+            return alert('⚠️ اسم مستخدم المدير ده مسجل قبل كده.');
+        }
+        managerAccounts.push({ user: u, pass: p, niyaba: n });
+        document.getElementById('mgrNewUser').value = '';
+        document.getElementById('mgrNewPass').value = '';
+        document.getElementById('mgrNewNiyaba').value = '';
+        applyGlobalSettingsUI();
+        await saveManagersToCloud();
+        alert('✅ تم إنشاء حساب المدير وحفظه في السحابة.');
+    }
+
+    async function removeManager(idx) {
+        managerAccounts.splice(idx, 1);
+        applyGlobalSettingsUI();
+        await saveManagersToCloud();
+    }
+
+    // =========================================================================
+    // دخول مدير النيابة وشاشة متابعة أعضائه (عرض فقط)
+    // =========================================================================
+    async function openManagerLogin() {
+        await fetchGlobalSettings();
+        document.getElementById('managerLoginError').style.display = 'none';
+        document.getElementById('mgrUserField').value = '';
+        document.getElementById('mgrPassField').value = '';
+        document.getElementById('managerLoginModal').classList.add('open');
+    }
+
+    async function verifyManagerLogin() {
+        const u = document.getElementById('mgrUserField').value.trim();
+        const p = document.getElementById('mgrPassField').value.trim();
+        const err = document.getElementById('managerLoginError');
+        const mgr = managerAccounts.find(m => m.user.toLowerCase() === u.toLowerCase() && m.pass === p);
+        if (!mgr) {
+            err.innerText = '❌ اسم مستخدم أو كلمة مرور المدير غير صحيحة!';
+            err.style.display = 'block';
+            return;
+        }
+        currentManager = mgr;
+        document.getElementById('managerLoginModal').classList.remove('open');
+        document.getElementById('managerTitle').innerText = `🏛️ متابعة أعضاء — ${mgr.niyaba}`;
+        document.getElementById('managerModal').classList.add('open');
+        loadManagerStats();
+    }
+
+    async function loadManagerStats() {
+        const container = document.getElementById('managerStatsContainer');
+        if (!currentManager) return;
+        container.innerHTML = '⏳ جاري تجميع بيانات أعضاء النيابة من السحابة...';
+        try {
+            const snap = await db.collection('users').get();
+            const target = currentManager.niyaba.trim();
+            const members = [];
+            snap.forEach(doc => {
+                const d = doc.data();
+                const n = (d.niyabaName || '').trim();
+                if (n && (n === target || n.includes(target) || target.includes(n))) {
+                    members.push(d);
+                }
+            });
+
+            const doneStatuses = ['اختصاص','مكتب فني','حفظ','دعوى تأديبية'];
+            let html = `<table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>اسم العضو</th>
+                        <th>الإجمالي</th>
+                        <th>تحقيق/استيفاء</th>
+                        <th>منجز</th>
+                        <th>الإنجاز</th>
+                    </tr>
+                </thead><tbody>`;
+
+            let gt = 0, gd = 0;
+            members.forEach(d => {
+                const cList = Array.isArray(d.cases) ? d.cases : [];
+                const total = cList.length;
+                const done = cList.filter(c => doneStatuses.includes(c.status)).length;
+                gt += total;
+                gd += done;
+                const rate = total > 0 ? ((done / total) * 100).toFixed(1) : 0;
+                html += `<tr>
+                    <td style="font-weight:700;">${d.memberName || 'عضو مسجل'}</td>
+                    <td>${total}</td>
+                    <td>${total - done}</td>
+                    <td>${done}</td>
+                    <td style="font-weight:700; color:#0d9488;">${rate}%</td>
+                </tr>`;
+            });
+
+            if (members.length === 0) {
+                html += '<tr><td colspan="5">لا يوجد أعضاء مسجلون بهذه النيابة بعد</td></tr>';
+            }
+
+            const gr = gt > 0 ? ((gd / gt) * 100).toFixed(1) : 0;
+            html += `<tr style="background:#fef3c7; font-weight:800;">
+                <td>إجمالي النيابة (${members.length} عضو)</td>
+                <td>${gt}</td>
+                <td>${gt - gd}</td>
+                <td>${gd}</td>
+                <td>${gr}%</td>
+            </tr></tbody></table>`;
+            container.innerHTML = html;
+        } catch(e) {
+            container.innerHTML = '⚠️ تعذر جلب البيانات.';
+        }
     }
 
     function exportCSV() {
