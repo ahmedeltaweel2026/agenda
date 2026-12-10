@@ -635,6 +635,23 @@
     </div>
 </div>
 
+<!-- 5ج3. تعديل عضو من لوحة التحكم -->
+<div class="modal" id="editMemberModal">
+    <div class="modal-content" style="max-width: 420px;">
+        <h3 style="margin-top:0; color:var(--primary);">✏️ تعديل بيانات العضو</h3>
+        <div class="form-group">
+            <label>اسم العضو</label>
+            <input type="text" id="editMemberName">
+        </div>
+        <div class="form-group">
+            <label>النيابة</label>
+            <input type="text" id="editMemberNiyaba" list="NiyabaNamesList">
+        </div>
+        <button class="btn-save" onclick="saveMemberEdit()">💾 حفظ التعديل</button>
+        <button onclick="document.getElementById('editMemberModal').classList.remove('open')" style="width:100%; background:none; border:none; padding:8px; color:#64748b; margin-top:4px; cursor:pointer;">إلغاء</button>
+    </div>
+</div>
+
 <!-- 5د. التقرير الشهري: القضايا المحالة كل شهر -->
 <div class="modal" id="monthlyModal">
     <div class="modal-content" style="max-width: 520px;">
@@ -1274,6 +1291,7 @@
                     <th>تحقيق/استيفاء</th>
                     <th>منجز</th>
                     <th>الإنجاز</th>
+                    <th>إجراءات</th>
                 </tr>
             </thead><tbody>`;
 
@@ -1294,6 +1312,10 @@
                 <td>${pending}</td>
                 <td>${done}</td>
                 <td style="font-weight:700; color:#0d9488;">${rate}%</td>
+                <td style="white-space:nowrap;">
+                    <button class="btn-small" onclick="editMember('${d.id}')">✏️ تعديل</button>
+                    <button class="btn-small btn-delete" onclick="deleteMember('${d.id}')">حذف</button>
+                </td>
             </tr>`;
         });
 
@@ -1304,8 +1326,52 @@
             <td>${grandTotal - grandDone}</td>
             <td>${grandDone}</td>
             <td>${grandRate}%</td>
+            <td></td>
         </tr></tbody></table>`;
         container.innerHTML = html;
+    }
+
+    let editingMemberId = null;
+
+    function editMember(id) {
+        const d = allLoadedUsers.find(u => u.id === id);
+        if (!d) return;
+        editingMemberId = id;
+        document.getElementById('editMemberName').value = d.memberName || '';
+        document.getElementById('editMemberNiyaba').value = d.niyabaName || '';
+        document.getElementById('editMemberModal').classList.add('open');
+    }
+
+    async function saveMemberEdit() {
+        if (!editingMemberId) return;
+        const name = document.getElementById('editMemberName').value.trim();
+        const niyaba = document.getElementById('editMemberNiyaba').value.trim();
+        if (!name) return alert('اكتب اسم العضو أولاً');
+        try {
+            await db.collection('users').doc(editingMemberId).set({ memberName: name, niyabaName: niyaba }, { merge: true });
+            const d = allLoadedUsers.find(u => u.id === editingMemberId);
+            if (d) { d.memberName = name; d.niyabaName = niyaba || 'غير محدد'; }
+            document.getElementById('editMemberModal').classList.remove('open');
+            renderAdminMembersTable();
+            alert('✅ تم حفظ تعديل العضو');
+        } catch (e) {
+            alert('⚠️ تعذر حفظ التعديل، حاول مرة أخرى');
+        }
+    }
+
+    async function deleteMember(id) {
+        const d = allLoadedUsers.find(u => u.id === id);
+        if (!d) return;
+        const cCount = Array.isArray(d.cases) ? d.cases.length : 0;
+        if (!confirm(`⚠️ حذف العضو «${d.memberName || 'عضو مسجل'}» نهائياً؟\nسيتم حذف العضو وكل قضاياه (${cCount} قضية) ولا يمكن التراجع.`)) return;
+        try {
+            await db.collection('users').doc(id).delete();
+            allLoadedUsers = allLoadedUsers.filter(u => u.id !== id);
+            renderAdminMembersTable();
+            alert('✅ تم حذف العضو');
+        } catch (e) {
+            alert('⚠️ تعذر حذف العضو، حاول مرة أخرى');
+        }
     }
 
     async function downloadMasterBackup() {
