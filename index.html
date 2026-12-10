@@ -623,16 +623,13 @@
     </div>
 </div>
 
-<!-- 5د. التقرير الإحصائي الشهري -->
+<!-- 5د. التقرير الشهري: القضايا المحالة كل شهر -->
 <div class="modal" id="monthlyModal">
-    <div class="modal-content" style="max-width: 420px;">
-        <h3 style="margin-top:0; color:var(--primary);">📊 التقرير الإحصائي الشهري</h3>
-        <div class="form-group">
-            <label>اختر الشهر</label>
-            <input type="month" id="reportMonth">
-        </div>
-        <button class="btn-save" onclick="printMonthlyReport()">📄 استخراج التقرير وطباعته</button>
-        <button onclick="document.getElementById('monthlyModal').classList.remove('open')" style="width:100%; background:none; border:none; padding:8px; color:#64748b; margin-top:4px; cursor:pointer;">إلغاء</button>
+    <div class="modal-content" style="max-width: 520px;">
+        <h3 style="margin-top:0; color:var(--primary);">📊 التقرير الشهري — القضايا المحالة كل شهر</h3>
+        <div id="monthlyReportBody" style="max-height:60vh; overflow-y:auto; text-align:right;"></div>
+        <button class="btn-save" onclick="printMonthlyReport()" style="margin-top:12px;">📥 تحميل / طباعة التقرير</button>
+        <button onclick="document.getElementById('monthlyModal').classList.remove('open')" style="width:100%; background:none; border:none; padding:8px; color:#64748b; margin-top:4px; cursor:pointer;">إغلاق</button>
     </div>
 </div>
 
@@ -1416,67 +1413,88 @@
     // =========================================================================
     // التقرير الإحصائي الشهري (بناءً على تاريخ ورود القضايا)
     // =========================================================================
+    const MONTH_NAMES = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+    const DONE_STATUSES = ['اختصاص','مكتب فني','حفظ','دعوى تأديبية'];
+
+    function caseShortNum(c) {
+        const m = String(c.caseNum || '').match(/\d+/);
+        return m ? m[0] : (c.caseNum || '');
+    }
+
+    function buildMonthlyGroups() {
+        const groups = {};
+        cases.forEach(c => {
+            const key = (c.refDate && /^\d{4}-\d{2}/.test(c.refDate)) ? c.refDate.slice(0, 7) : 'بدون تاريخ';
+            if (!groups[key]) groups[key] = [];
+            groups[key].push(c);
+        });
+        return Object.keys(groups).sort((a, b) => {
+            if (a === 'بدون تاريخ') return 1;
+            if (b === 'بدون تاريخ') return -1;
+            return a.localeCompare(b);
+        }).map(key => {
+            const list = groups[key].slice().sort((x, y) => (parseInt(caseShortNum(x)) || 0) - (parseInt(caseShortNum(y)) || 0));
+            const done = list.filter(c => DONE_STATUSES.includes(c.status));
+            const pending = list.filter(c => !DONE_STATUSES.includes(c.status));
+            let label = 'بدون تاريخ إحالة';
+            if (key !== 'بدون تاريخ') {
+                const parts = key.split('-');
+                label = MONTH_NAMES[parseInt(parts[1]) - 1] + ' ' + parts[0];
+            }
+            return { key, label, list, done, pending };
+        });
+    }
+
+    function pendingLabel(c) {
+        return c.status === 'قيد التحقيق' ? caseShortNum(c) : caseShortNum(c) + ' (' + c.status + ')';
+    }
+
     function openMonthlyReport() {
-        document.getElementById('reportMonth').value = new Date().toISOString().slice(0, 7);
+        const groups = buildMonthlyGroups();
+        const totalDone = cases.filter(c => DONE_STATUSES.includes(c.status)).length;
+        const totalPending = cases.length - totalDone;
+        let bodyHtml = '';
+        if (groups.length === 0) {
+            bodyHtml = '<p style="text-align:center; color:#64748b; font-weight:600;">لا توجد قضايا مسجلة حالياً.</p>';
+        }
+        groups.forEach(g => {
+            bodyHtml += `<div style="border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; margin-bottom:10px; background:#f8fafc;">
+                <div style="font-weight:bold; color:var(--primary); margin-bottom:6px;">${g.label} — (${g.list.length}) قضية</div>
+                ${g.done.length ? `<div style="margin-bottom:4px;">✅ خلصت (${g.done.length}): ${g.done.map(caseShortNum).join('، ')}</div>` : ''}
+                ${g.pending.length ? `<div>🔍 لسه قيد التحقيق (${g.pending.length}): ${g.pending.map(pendingLabel).join('، ')}</div>` : ''}
+            </div>`;
+        });
+        bodyHtml += `<div style="font-weight:bold; text-align:center; padding:8px; color:var(--primary);">الإجمالي: (${cases.length}) قضية — خلصت (${totalDone}) — لسه قيد التحقيق (${totalPending})</div>`;
+        document.getElementById('monthlyReportBody').innerHTML = bodyHtml;
         document.getElementById('monthlyModal').classList.add('open');
     }
 
     function printMonthlyReport() {
-        const monthVal = document.getElementById('reportMonth').value;
-        if (!monthVal) return alert('اختر الشهر أولاً');
-        document.getElementById('monthlyModal').classList.remove('open');
-
         const memberName = document.getElementById('memberInput').value || 'غير محدد';
         const niyabaName = document.getElementById('memberNiyabaInput').value || 'النيابة الإدارية';
-        const doneStatuses = ['اختصاص','مكتب فني','حفظ','دعوى تأديبية'];
+        const groups = buildMonthlyGroups();
+        const totalDone = cases.filter(c => DONE_STATUSES.includes(c.status)).length;
+        const totalPending = cases.length - totalDone;
 
-        const inMonth = cases.filter(c => c.refDate && c.refDate.startsWith(monthVal));
-        const sessionsInMonth = cases.filter(c => c.sessionDate && c.sessionDate.startsWith(monthVal));
-        const inMonthDone = inMonth.filter(c => doneStatuses.includes(c.status)).length;
-        const byStatus = {};
-        inMonth.forEach(c => { byStatus[c.status] = (byStatus[c.status] || 0) + 1; });
-        const totalDone = cases.filter(c => doneStatuses.includes(c.status)).length;
-        const totalRate = cases.length > 0 ? ((totalDone / cases.length) * 100).toFixed(1) : 0;
-
-        let rowsHtml = '';
-        inMonth.forEach((c, i) => {
-            rowsHtml += `<tr>
-                <td>${i + 1}</td>
-                <td style="font-weight:bold;">${c.caseNum}</td>
-                <td>${c.refDate}</td>
-                <td>${c.sourceType || 'شكوى'} - ${c.complainant}</td>
-                <td>${c.subject}</td>
-                <td style="font-weight:bold;">${c.status}</td>
-            </tr>`;
+        let sectionsHtml = '';
+        groups.forEach(g => {
+            sectionsHtml += `<div style="margin-bottom:14px; text-align:right;">
+                <div style="font-weight:bold; font-size:15px; margin-bottom:4px;">${g.label} — (${g.list.length}) قضية</div>
+                ${g.done.length ? `<div>✅ خلصت (${g.done.length}): ${g.done.map(caseShortNum).join('، ')}</div>` : ''}
+                ${g.pending.length ? `<div>🔍 لسه قيد التحقيق (${g.pending.length}): ${g.pending.map(pendingLabel).join('، ')}</div>` : ''}
+            </div>`;
         });
-        if (!rowsHtml) rowsHtml = '<tr><td colspan="6">لا توجد قضايا واردة في هذا الشهر</td></tr>';
-        const statusLine = Object.keys(byStatus).map(s => `${s}: (${byStatus[s]})`).join(' | ');
+        if (!sectionsHtml) sectionsHtml = '<p>لا توجد قضايا مسجلة حالياً.</p>';
 
         const printArea = document.getElementById('printReportArea');
         printArea.innerHTML = `
             <div class="print-header">
                 <h2 style="margin:0;">هيئة النيابة الإدارية — ${niyabaName}</h2>
-                <h3 style="margin:6px 0;">التقرير الإحصائي الشهري — ${monthVal}</h3>
+                <h3 style="margin:6px 0;">التقرير الشهري — القضايا المحالة كل شهر</h3>
                 <p style="margin:4px 0; font-weight:bold;">العضو: ${memberName}</p>
-                <p style="margin:6px 0 0; font-size:13px;">
-                    الوارد خلال الشهر: (${inMonth.length}) | المنجز من وارد الشهر: (${inMonthDone}) | جلسات الشهر: (${sessionsInMonth.length})<br>
-                    توزيع وارد الشهر: ${statusLine || '—'}<br>
-                    الإجمالي العام للقضايا: (${cases.length}) | المنجز الكلي: (${totalDone}) | نسبة الإنجاز العامة: (${totalRate}%)
-                </p>
+                <p style="margin:6px 0 0; font-size:13px;">الإجمالي: (${cases.length}) قضية — خلصت (${totalDone}) — لسه قيد التحقيق (${totalPending})</p>
             </div>
-            <table class="print-table">
-                <thead>
-                    <tr>
-                        <th>م</th>
-                        <th>رقم القضية</th>
-                        <th>تاريخ الورود</th>
-                        <th>الشاكي / الجهة</th>
-                        <th>موضوع القضية</th>
-                        <th>التصرف</th>
-                    </tr>
-                </thead>
-                <tbody>${rowsHtml}</tbody>
-            </table>
+            ${sectionsHtml}
         `;
         window.print();
     }
