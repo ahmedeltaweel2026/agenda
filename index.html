@@ -623,6 +623,18 @@
     </div>
 </div>
 
+<!-- 5ج2. عرض عضو عند مدير النيابة: تقرير شهري / تفاصيل القضايا (عرض فقط) -->
+<div class="modal" id="managerMemberModal">
+    <div class="modal-content" style="max-width: 560px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <h3 style="margin:0; color:var(--primary);" id="managerMemberTitle">عرض العضو</h3>
+            <button onclick="document.getElementById('managerMemberModal').classList.remove('open')" style="border:none; background:#fee2e2; color:#b91c1c; padding:6px 12px; border-radius:8px; font-weight:700; cursor:pointer;">إغلاق ✖</button>
+        </div>
+        <div id="managerMemberBody" style="max-height:65vh; overflow-y:auto; text-align:right;"></div>
+        <p style="font-size:0.75rem; color:#64748b; margin-top:10px;">عرض فقط — لا يمكن التعديل أو الحذف من هنا.</p>
+    </div>
+</div>
+
 <!-- 5د. التقرير الشهري: القضايا المحالة كل شهر -->
 <div class="modal" id="monthlyModal">
     <div class="modal-content" style="max-width: 520px;">
@@ -683,6 +695,7 @@
     let niyabaList = [];
     let managerAccounts = [];
     let currentManager = null;
+    let managerMembers = [];
 
     // =========================================================================
     // نظام الـ 5 ضغطات المتتالية السري (يعمل على الهاتف والكمبيوتر)
@@ -1421,9 +1434,10 @@
         return m ? m[0] : (c.caseNum || '');
     }
 
-    function buildMonthlyGroups() {
+    function buildMonthlyGroups(sourceCases) {
+        const list0 = Array.isArray(sourceCases) ? sourceCases : cases;
         const groups = {};
-        cases.forEach(c => {
+        list0.forEach(c => {
             const key = (c.refDate && /^\d{4}-\d{2}/.test(c.refDate)) ? c.refDate.slice(0, 7) : 'بدون تاريخ';
             if (!groups[key]) groups[key] = [];
             groups[key].push(c);
@@ -1446,11 +1460,12 @@
         });
     }
 
-    function openMonthlyReport() {
-        const groups = buildMonthlyGroups();
-        const totalDone = cases.filter(c => DONE_STATUSES.includes(c.status)).length;
-        const totalInv = cases.filter(c => c.status === 'قيد التحقيق').length;
-        const totalIstifaa = cases.filter(c => c.status === 'استيفاء').length;
+    function monthlyReportHtml(sourceCases) {
+        const list0 = Array.isArray(sourceCases) ? sourceCases : cases;
+        const groups = buildMonthlyGroups(list0);
+        const totalDone = list0.filter(c => DONE_STATUSES.includes(c.status)).length;
+        const totalInv = list0.filter(c => c.status === 'قيد التحقيق').length;
+        const totalIstifaa = list0.filter(c => c.status === 'استيفاء').length;
         let bodyHtml = '';
         if (groups.length === 0) {
             bodyHtml = '<p style="text-align:center; color:#64748b; font-weight:600;">لا توجد قضايا مسجلة حالياً.</p>';
@@ -1463,8 +1478,12 @@
                 ${g.istifaa.length ? `<div>⏳ استيفاء (${g.istifaa.length}): ${g.istifaa.map(caseShortNum).join('، ')}</div>` : ''}
             </div>`;
         });
-        bodyHtml += `<div style="font-weight:bold; text-align:center; padding:8px; color:var(--primary);">الإجمالي: (${cases.length}) قضية — خلصت (${totalDone}) — قيد تحقيق (${totalInv}) — استيفاء (${totalIstifaa})</div>`;
-        document.getElementById('monthlyReportBody').innerHTML = bodyHtml;
+        bodyHtml += `<div style="font-weight:bold; text-align:center; padding:8px; color:var(--primary);">الإجمالي: (${list0.length}) قضية — خلصت (${totalDone}) — قيد تحقيق (${totalInv}) — استيفاء (${totalIstifaa})</div>`;
+        return bodyHtml;
+    }
+
+    function openMonthlyReport() {
+        document.getElementById('monthlyReportBody').innerHTML = monthlyReportHtml(cases);
         document.getElementById('monthlyModal').classList.add('open');
     }
 
@@ -1601,6 +1620,7 @@
                 }
             });
 
+            managerMembers = members;
             const doneStatuses = ['اختصاص','مكتب فني','حفظ','دعوى تأديبية'];
             let html = `<table class="admin-table">
                 <thead>
@@ -1610,11 +1630,12 @@
                         <th>تحقيق/استيفاء</th>
                         <th>منجز</th>
                         <th>الإنجاز</th>
+                        <th>عرض</th>
                     </tr>
                 </thead><tbody>`;
 
             let gt = 0, gd = 0;
-            members.forEach(d => {
+            members.forEach((d, mIdx) => {
                 const cList = Array.isArray(d.cases) ? d.cases : [];
                 const total = cList.length;
                 const done = cList.filter(c => doneStatuses.includes(c.status)).length;
@@ -1627,11 +1648,15 @@
                     <td>${total - done}</td>
                     <td>${done}</td>
                     <td style="font-weight:700; color:#0d9488;">${rate}%</td>
+                    <td style="white-space:nowrap;">
+                        <button class="btn-small" onclick="openManagerMemberReport(${mIdx})">📊 التقرير الشهري</button>
+                        <button class="btn-small" onclick="openManagerMemberDetails(${mIdx})">👁️ التفاصيل</button>
+                    </td>
                 </tr>`;
             });
 
             if (members.length === 0) {
-                html += '<tr><td colspan="5">لا يوجد أعضاء مسجلون بهذه النيابة بعد</td></tr>';
+                html += '<tr><td colspan="6">لا يوجد أعضاء مسجلون بهذه النيابة بعد</td></tr>';
             }
 
             const gr = gt > 0 ? ((gd / gt) * 100).toFixed(1) : 0;
@@ -1641,11 +1666,56 @@
                 <td>${gt - gd}</td>
                 <td>${gd}</td>
                 <td>${gr}%</td>
+                <td></td>
             </tr></tbody></table>`;
             container.innerHTML = html;
         } catch(e) {
             container.innerHTML = '⚠️ تعذر جلب البيانات.';
         }
+    }
+
+    function openManagerMemberReport(mIdx) {
+        const d = managerMembers[mIdx];
+        if (!d) return;
+        document.getElementById('managerMemberTitle').innerText = `📊 التقرير الشهري — ${d.memberName || 'عضو مسجل'}`;
+        document.getElementById('managerMemberBody').innerHTML = monthlyReportHtml(Array.isArray(d.cases) ? d.cases : []);
+        document.getElementById('managerMemberModal').classList.add('open');
+    }
+
+    function openManagerMemberDetails(mIdx) {
+        const d = managerMembers[mIdx];
+        if (!d) return;
+        const list = (Array.isArray(d.cases) ? d.cases.slice() : []).sort((a, b) => {
+            const da = (a.refDate && a.refDate !== 'لا يوجد') ? a.refDate : '';
+            const db = (b.refDate && b.refDate !== 'لا يوجد') ? b.refDate : '';
+            if (!da && !db) return 0;
+            if (!da) return 1;
+            if (!db) return -1;
+            return db.localeCompare(da);
+        });
+        let bodyHtml = '';
+        if (list.length === 0) {
+            bodyHtml = '<p style="text-align:center; color:#64748b; font-weight:600;">لا توجد قضايا مسجلة لهذا العضو.</p>';
+        }
+        list.forEach(c => {
+            const sType = c.sourceType || 'شكوى';
+            const sLabel = sType === 'بلاغ' ? '🏢 الجهة المبلغة:' : '👤 الشاكي:';
+            bodyHtml += `<div style="border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; margin-bottom:10px; background:#f8fafc;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <span style="font-weight:bold; color:var(--primary);">قضية ${c.caseNum}</span>
+                    <span class="badge" data-status="${c.status}">${c.status}</span>
+                </div>
+                <div style="margin-bottom:4px;">${c.subject || ''}</div>
+                <div><strong>📅 تاريخ الإحالة:</strong> ${c.refDate || 'لا يوجد'}</div>
+                <div><span class="source-tag">${sType}</span> <strong>${sLabel}</strong> ${c.complainant || 'لا يوجد'}</div>
+                <div><strong>🔄 آخر إجراء:</strong> ${c.lastAction || 'لا يوجد'}</div>
+                ${c.sessionDate && c.sessionDate !== 'لا يوجد' ? `<div><strong>📅 جلسة:</strong> ${c.sessionDate}</div>` : ''}
+                ${c.notes && c.notes !== 'لا يوجد' ? `<div><strong>📌 ملاحظات:</strong> ${c.notes}</div>` : ''}
+            </div>`;
+        });
+        document.getElementById('managerMemberTitle').innerText = `👁️ قضايا — ${d.memberName || 'عضو مسجل'} (${list.length})`;
+        document.getElementById('managerMemberBody').innerHTML = bodyHtml;
+        document.getElementById('managerMemberModal').classList.add('open');
     }
 
     function exportCSV() {
