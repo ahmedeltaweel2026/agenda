@@ -970,6 +970,17 @@
         return diffDays >= 90;
     }
 
+    function sortedCaseEntries() {
+        return cases.map((c, idx) => ({ c, idx })).sort((a, b) => {
+            const da = (a.c.refDate && a.c.refDate !== 'لا يوجد') ? a.c.refDate : '';
+            const db = (b.c.refDate && b.c.refDate !== 'لا يوجد') ? b.c.refDate : '';
+            if (!da && !db) return 0;
+            if (!da) return 1;
+            if (!db) return -1;
+            return db.localeCompare(da);
+        });
+    }
+
     function renderCases() {
         const list = document.getElementById('casesList');
         const query = document.getElementById('searchInput').value.toLowerCase();
@@ -1012,7 +1023,7 @@
             return;
         }
 
-        cases.forEach((c, idx) => {
+        sortedCaseEntries().forEach(({ c, idx }) => {
             const overdue = isCaseOverdue(c);
 
             if (currentFilter === 'متأخرة' && !overdue) return;
@@ -1338,9 +1349,9 @@
         const todayStr = new Date().toLocaleDateString('ar-EG');
         let rowsHtml = '';
 
-        cases.forEach((c, idx) => {
+        sortedCaseEntries().forEach(({ c }, rowIdx) => {
             rowsHtml += `<tr>
-                <td>${idx + 1}</td>
+                <td>${rowIdx + 1}</td>
                 <td style="font-weight:bold;">${c.caseNum}</td>
                 <td>${c.refDate}</td>
                 <td>${c.sourceType || 'شكوى'} - ${c.complainant}</td>
