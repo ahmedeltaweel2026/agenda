@@ -1435,24 +1435,22 @@
         }).map(key => {
             const list = groups[key].slice().sort((x, y) => (parseInt(caseShortNum(x)) || 0) - (parseInt(caseShortNum(y)) || 0));
             const done = list.filter(c => DONE_STATUSES.includes(c.status));
-            const pending = list.filter(c => !DONE_STATUSES.includes(c.status));
+            const inv = list.filter(c => c.status === 'قيد التحقيق');
+            const istifaa = list.filter(c => c.status === 'استيفاء');
             let label = 'بدون تاريخ إحالة';
             if (key !== 'بدون تاريخ') {
                 const parts = key.split('-');
                 label = MONTH_NAMES[parseInt(parts[1]) - 1] + ' ' + parts[0];
             }
-            return { key, label, list, done, pending };
+            return { key, label, list, done, inv, istifaa };
         });
-    }
-
-    function pendingLabel(c) {
-        return c.status === 'قيد التحقيق' ? caseShortNum(c) : caseShortNum(c) + ' (' + c.status + ')';
     }
 
     function openMonthlyReport() {
         const groups = buildMonthlyGroups();
         const totalDone = cases.filter(c => DONE_STATUSES.includes(c.status)).length;
-        const totalPending = cases.length - totalDone;
+        const totalInv = cases.filter(c => c.status === 'قيد التحقيق').length;
+        const totalIstifaa = cases.filter(c => c.status === 'استيفاء').length;
         let bodyHtml = '';
         if (groups.length === 0) {
             bodyHtml = '<p style="text-align:center; color:#64748b; font-weight:600;">لا توجد قضايا مسجلة حالياً.</p>';
@@ -1461,10 +1459,11 @@
             bodyHtml += `<div style="border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; margin-bottom:10px; background:#f8fafc;">
                 <div style="font-weight:bold; color:var(--primary); margin-bottom:6px;">${g.label} — (${g.list.length}) قضية</div>
                 ${g.done.length ? `<div style="margin-bottom:4px;">✅ خلصت (${g.done.length}): ${g.done.map(caseShortNum).join('، ')}</div>` : ''}
-                ${g.pending.length ? `<div>🔍 لسه قيد التحقيق (${g.pending.length}): ${g.pending.map(pendingLabel).join('، ')}</div>` : ''}
+                ${g.inv.length ? `<div style="margin-bottom:4px;">🔍 قيد تحقيق (${g.inv.length}): ${g.inv.map(caseShortNum).join('، ')}</div>` : ''}
+                ${g.istifaa.length ? `<div>⏳ استيفاء (${g.istifaa.length}): ${g.istifaa.map(caseShortNum).join('، ')}</div>` : ''}
             </div>`;
         });
-        bodyHtml += `<div style="font-weight:bold; text-align:center; padding:8px; color:var(--primary);">الإجمالي: (${cases.length}) قضية — خلصت (${totalDone}) — لسه قيد التحقيق (${totalPending})</div>`;
+        bodyHtml += `<div style="font-weight:bold; text-align:center; padding:8px; color:var(--primary);">الإجمالي: (${cases.length}) قضية — خلصت (${totalDone}) — قيد تحقيق (${totalInv}) — استيفاء (${totalIstifaa})</div>`;
         document.getElementById('monthlyReportBody').innerHTML = bodyHtml;
         document.getElementById('monthlyModal').classList.add('open');
     }
@@ -1474,14 +1473,16 @@
         const niyabaName = document.getElementById('memberNiyabaInput').value || 'النيابة الإدارية';
         const groups = buildMonthlyGroups();
         const totalDone = cases.filter(c => DONE_STATUSES.includes(c.status)).length;
-        const totalPending = cases.length - totalDone;
+        const totalInv = cases.filter(c => c.status === 'قيد التحقيق').length;
+        const totalIstifaa = cases.filter(c => c.status === 'استيفاء').length;
 
         let sectionsHtml = '';
         groups.forEach(g => {
             sectionsHtml += `<div style="margin-bottom:14px; text-align:right;">
                 <div style="font-weight:bold; font-size:15px; margin-bottom:4px;">${g.label} — (${g.list.length}) قضية</div>
                 ${g.done.length ? `<div>✅ خلصت (${g.done.length}): ${g.done.map(caseShortNum).join('، ')}</div>` : ''}
-                ${g.pending.length ? `<div>🔍 لسه قيد التحقيق (${g.pending.length}): ${g.pending.map(pendingLabel).join('، ')}</div>` : ''}
+                ${g.inv.length ? `<div>🔍 قيد تحقيق (${g.inv.length}): ${g.inv.map(caseShortNum).join('، ')}</div>` : ''}
+                ${g.istifaa.length ? `<div>⏳ استيفاء (${g.istifaa.length}): ${g.istifaa.map(caseShortNum).join('، ')}</div>` : ''}
             </div>`;
         });
         if (!sectionsHtml) sectionsHtml = '<p>لا توجد قضايا مسجلة حالياً.</p>';
@@ -1492,7 +1493,7 @@
                 <h2 style="margin:0;">هيئة النيابة الإدارية — ${niyabaName}</h2>
                 <h3 style="margin:6px 0;">التقرير الشهري — القضايا المحالة كل شهر</h3>
                 <p style="margin:4px 0; font-weight:bold;">العضو: ${memberName}</p>
-                <p style="margin:6px 0 0; font-size:13px;">الإجمالي: (${cases.length}) قضية — خلصت (${totalDone}) — لسه قيد التحقيق (${totalPending})</p>
+                <p style="margin:6px 0 0; font-size:13px;">الإجمالي: (${cases.length}) قضية — خلصت (${totalDone}) — قيد تحقيق (${totalInv}) — استيفاء (${totalIstifaa})</p>
             </div>
             ${sectionsHtml}
         `;
